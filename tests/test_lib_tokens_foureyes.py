@@ -212,3 +212,36 @@ class FourEyesTokenTestCase(MyTestCase):
 
         # Clean up
         remove_token(tok.token.serial)
+
+    def test_07_single_credential_requirement_helper_credential_first(self):
+        # With a requirement of one credential, a helper credential in the first request
+        # must log in directly instead of starting a challenge that nobody can answer.
+        self.setUp_user_realms()
+        init_token({"type": "pw", "otpkey": "singlepw1", "pin": "singlepin1", "serial": "pw_single1"},
+                   user=User("cornelius", self.realm1))
+        init_token({"type": "pw", "otpkey": "singlepw2", "pin": "singlepin2", "serial": "pw_single2"},
+                   user=User("cornelius", self.realm1))
+        init_token({"serial": "eye_single", "type": "4eyes", "4eyes": f"{self.realm1!s}:1",
+                    "separator": " "})
+
+        r = check_serial_pass("eye_single", "singlepin1singlepw1")
+        self.assertTrue(r[0], r)
+        self.assertNotIn("transaction_id", r[1])
+
+        # A wrong credential neither logs in nor starts a challenge
+        r = check_serial_pass("eye_single", "singlepin1wrong")
+        self.assertFalse(r[0])
+        self.assertNotIn("transaction_id", r[1])
+
+        # With two required credentials the first helper credential still starts a challenge
+        init_token({"serial": "eye_double", "type": "4eyes", "4eyes": f"{self.realm1!s}:2",
+                    "separator": " "})
+        r = check_serial_pass("eye_double", "singlepin1singlepw1")
+        self.assertFalse(r[0])
+        self.assertIn("transaction_id", r[1])
+        r = check_serial_pass("eye_double", "singlepin2singlepw2", options={"transaction_id": r[1]["transaction_id"]})
+        self.assertTrue(r[0], r)
+
+        # Clean up
+        for serial in ("pw_single1", "pw_single2", "eye_single", "eye_double"):
+            remove_token(serial)

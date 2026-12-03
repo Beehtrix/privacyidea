@@ -487,7 +487,7 @@ class FourEyesTokenClass(TokenClass):
         Either
          * if the first passw given is the PIN of the 4eyes token or
          * if the first passw given is the complete PIN+OTP from one of
-           the admintokens.
+           the admintokens and the token requires more than one credential in total.
 
         :param passw: password, which might be pin or pin+otp
         :type passw: str
@@ -502,9 +502,10 @@ class FourEyesTokenClass(TokenClass):
         pin_match = self.check_pin(passw, user=user, options=options)
         if pin_match:
             return True
-        elif "transaction_id" not in options:
+        elif "transaction_id" not in options and sum(self._get_realms().values()) > 1:
             # The special case, when the *first* admin token already matches, we will
-            # start a multi challenge chain
+            # start a multi challenge chain. This only makes sense if more than one credential
+            # is required. Otherwise, ``authenticate`` checks the credential and accepts the login.
             used_tokens = {}
             remaining_realms = self._get_remaining_realms({})
             r_success = self._authenticate_remaining_realms(passw, remaining_realms, used_tokens, options)
